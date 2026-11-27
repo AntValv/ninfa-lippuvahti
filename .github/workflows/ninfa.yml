@@ -1,0 +1,36 @@
+name: Ninfan lippuvahti
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub ajaa 5 min välein (käytännössä joskus muutaman minuutin viiveellä)
+  workflow_dispatch:         # mahdollistaa käsin testaamisen
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ninfa-vahti
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tarkista Ninfan liput
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python ninfa_watch.py
+      - name: Tallenna tila
+        run: |
+          if [ -n "$(git status --porcelain seen.json)" ]; then
+            git config user.name "ninfa-vahti"
+            git config user.email "ninfa-vahti@users.noreply.github.com"
+            git add seen.json
+            git commit -m "Päivitä nähdyt Ninfan liput"
+            git push
+          fi
